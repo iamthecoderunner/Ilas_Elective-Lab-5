@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Health Self-Check Kiosk</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #f2f6f8;
+      color: #222;
+      padding: 30px;
+    }
+
+    .container {
+      max-width: 700px;
+      margin: auto;
+    }
+
+    .card {
+      background: white;
+      padding: 25px;
+      margin-bottom: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+
+    h1 {
+      text-align: center;
+      color: #116d6e;
+      margin-bottom: 10px;
+    }
+
+    .intro {
+      text-align: center;
+      color: #555;
+      margin-bottom: 20px;
+    }
+
+    form {
+      display: grid;
+      gap: 12px;
+    }
+
+    label {
+      font-weight: bold;
+    }
+
+    input,
+    select {
+      width: 100%;
+      padding: 11px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 15px;
+      background: #fff;
+    }
+
+    input:focus,
+    select:focus {
+      outline: none;
+      border-color: #116d6e;
+      box-shadow: 0 0 0 3px rgba(17, 109, 110, 0.12);
+    }
+
+    button {
+      margin-top: 10px;
+      padding: 12px;
+      background: #116d6e;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #0d5657;
+    }
+
+    .reset-btn {
+      background: #e9eef2;
+      color: #222;
+    }
+
+    .reset-btn:hover {
+      background: #d7e0e7;
+    }
+
+    #message {
+      margin-top: 15px;
+      color: #c0392b;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .result-title {
+      margin-bottom: 10px;
+    }
+
+    .bmi-value {
+      font-size: 36px;
+      font-weight: bold;
+      margin: 10px 0;
+    }
+
+    .underweight {
+      background: #d6ecff;
+      border-left: 8px solid #5dade2;
+    }
+
+    .normal {
+      background: #dff8e8;
+      border-left: 8px solid #58d68d;
+    }
+
+    .overweight {
+      background: #fff0d9;
+      border-left: 8px solid #f5b041;
+    }
+
+    .obese {
+      background: #ffe1df;
+      border-left: 8px solid #ec7063;
+    }
+
+    .receipt-list {
+      margin-top: 10px;
+      line-height: 1.8;
+    }
+
+    @media (max-width: 600px) {
+      body {
+        padding: 15px;
+      }
+
+      .card {
+        padding: 18px;
+      }
+
+      h1 {
+        font-size: 24px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+    <section class="card">
+      <h1>Health Self-Check Kiosk</h1>
+      <p class="intro">Enter your information to compute your BMI.</p>
+
+      <form id="bmiForm" novalidate>
+        <label for="name">Full Name</label>
+        <input type="text" id="name" required>
+
+        <label for="age">Age</label>
+        <input type="number" id="age" min="1" max="120" required>
+
+        <label for="sex">Sex</label>
+        <select id="sex" required>
+          <option value="">Select</option>
+          <option value="Female">Female</option>
+          <option value="Male">Male</option>
+        </select>
+
+        <label for="weight">Weight (kg)</label>
+        <input type="number" id="weight" min="1" max="350" step="0.1" required>
+
+        <label for="height">Height (cm)</label>
+        <input type="number" id="height" min="1" max="250" step="0.1" required>
+
+        <button type="submit">Check My BMI</button>
+        <button type="reset" class="reset-btn">Reset</button>
+      </form>
+
+      <p id="message" aria-live="polite"></p>
+    </section>
+
+    <section id="resultCard" class="card hidden"></section>
+
+    <section id="confirmationCard" class="card hidden"></section>
+  </main>
+
+  <script>
+    
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzJnBLRtC3vLDw81U6rCAb9KNRistVcBe7r6yU8GaTT7m83ZaamxCbpJeUNjdVXo4kM/exec";
+
+    const form = document.getElementById("bmiForm");
+    const message = document.getElementById("message");
+    const resultCard = document.getElementById("resultCard");
+    const confirmationCard = document.getElementById("confirmationCard");
+
+    form.addEventListener("submit", function(e) {
+      e.preventDefault();
+
+      const name = document.getElementById("name").value.trim();
+      const ageRaw = document.getElementById("age").value.trim();
+      const sex = document.getElementById("sex").value;
+      const weightRaw = document.getElementById("weight").value.trim();
+      const heightRaw = document.getElementById("height").value.trim();
+
+      const requiredFields = [
+        { label: "Full Name", value: name },
+        { label: "Age", value: ageRaw },
+        { label: "Sex", value: sex },
+        { label: "Weight", value: weightRaw },
+        { label: "Height", value: heightRaw }
+      ];
+
+      let errorMessage = "";
+
+      /*
+        Loop:
+        This forEach loop checks all required fields in one pass.
+      */
+      requiredFields.forEach(function(field) {
+        if (errorMessage !== "") {
+          return;
+        }
+
+        if (field.value === "") {
+          errorMessage = "Please complete the " + field.label + " field.";
+        }
+      });
+
+      if (errorMessage !== "") {
+        showMessage(errorMessage);
+        return;
+      }
+
+      const age = Number(ageRaw);
+      const weight = Number(weightRaw);
+      const heightCm = Number(heightRaw);
+
+      /*
+        if-else:
+        This prevents invalid, negative, or unreasonable values before processing.
+      */
+      if (!Number.isFinite(age) || age < 1 || age > 120) {
+        showMessage("Please enter a valid age from 1 to 120.");
+        return;
+      } else if (!Number.isFinite(weight) || weight <= 0 || weight > 350) {
+        showMessage("Please enter a valid weight from 1 to 350 kg.");
+        return;
+      } else if (!Number.isFinite(heightCm) || heightCm <= 0 || heightCm > 250) {
+        showMessage("Please enter a valid height from 1 to 250 cm.");
+        return;
+      } else {
+        showMessage("");
+      }
+
+      const heightM = heightCm / 100;
+      const bmi = Number((weight / (heightM * heightM)).toFixed(1));
+
+      let category = "";
+
+      /*
+        if-else if:
+        This classifies BMI according to the required BMI ranges.
+      */
+      if (bmi < 18.5) {
+        category = "Underweight";
+      } else if (bmi < 25) {
+        category = "Normal";
+      } else if (bmi < 30) {
+        category = "Overweight";
+      } else {
+        category = "Obese";
+      }
+
+      let recommendation = "";
+      let colorClass = "";
+
+      /*
+        switch-case:
+        This maps each BMI category to a recommendation and result color.
+      */
+      switch (category) {
+        case "Underweight":
+          recommendation = "Consider a balanced, calorie-sufficient diet.";
+          colorClass = "underweight";
+          break;
+
+        case "Normal":
+          recommendation = "Great! Keep up your healthy habits.";
+          colorClass = "normal";
+          break;
+
+        case "Overweight":
+          recommendation = "Consider more physical activity and mindful eating.";
+          colorClass = "overweight";
+          break;
+
+        case "Obese":
+          recommendation = "We recommend consulting a healthcare provider.";
+          colorClass = "obese";
+          break;
+
+        default:
+          recommendation = "Please review your input values.";
+          colorClass = "";
+      }
+
+      const record = {
+        name: name,
+        age: age,
+        sex: sex,
+        weight: weight,
+        heightCm: heightCm,
+        bmi: bmi,
+        category: category
+      };
+
+      showResult(record, recommendation, colorClass);
+      showConfirmation(record);
+      recordSubmission(record);
+    });
+
+    form.addEventListener("reset", function() {
+      showMessage("");
+
+      resultCard.className = "card hidden";
+      resultCard.innerHTML = "";
+
+      confirmationCard.className = "card hidden";
+      confirmationCard.innerHTML = "";
+    });
+
+    function showMessage(text) {
+      message.textContent = text;
+    }
+
+    function showResult(record, recommendation, colorClass) {
+      resultCard.className = "card " + colorClass;
+
+      resultCard.innerHTML = `
+        <h2 class="result-title">BMI Result</h2>
+        <p>Name: <strong>${record.name}</strong></p>
+        <p class="bmi-value">${record.bmi}</p>
+        <p>Category: <strong>${record.category}</strong></p>
+        <p>Recommendation: ${recommendation}</p>
+      `;
+    }
+
+    function showConfirmation(record) {
+      confirmationCard.className = "card";
+
+      confirmationCard.innerHTML = `
+        <h2>Submission Confirmation</h2>
+        <p>Your BMI record has been processed.</p>
+
+        <div class="receipt-list">
+          <p><strong>Name:</strong> ${record.name}</p>
+          <p><strong>Age:</strong> ${record.age}</p>
+          <p><strong>Sex:</strong> ${record.sex}</p>
+          <p><strong>Weight:</strong> ${record.weight} kg</p>
+          <p><strong>Height:</strong> ${record.heightCm} cm</p>
+          <p><strong>BMI:</strong> ${record.bmi}</p>
+          <p><strong>Category:</strong> ${record.category}</p>
+        </div>
+      `;
+    }
+
+    function recordSubmission(record) {
+      if (WEB_APP_URL === "PASTE_YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL_HERE") {
+        return;
+      }
+
+      /*
+        mode: "no-cors" helps avoid browser CORS blocking when using Google Apps Script.
+        The record is still sent, but the browser cannot read the response.
+      */
+      fetch(WEB_APP_URL, {
+        method: "POST",
+        mode: "no-cors",
+        body: JSON.stringify(record)
+      }).catch(function(error) {
+        console.error("Could not record submission:", error);
+      });
+    }
+  </script>
+
+  
+  
+</body>
+</html>
